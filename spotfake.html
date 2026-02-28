@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SpotFake - Phishing Detection Game</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;900&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+<style>
+:root {
+  --accent: #d62828;
+  --accent-dark: #b91f1f;
+  --success: #2ecc71;
+  --success-dark: #27ae60;
+  --warning: #f39c12;
+  --soft-red: #ffe5e5;
+  --bg1: #1a1a2e;
+  --bg2: #16213e;
+  --bg3: #0f3460;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-family: "Poppins", sans-serif;
+  background: linear-gradient(135deg, var(--bg1), var(--bg2), var(--bg3));
+  background-size: 400% 400%;
+  animation: gradientBG 15s ease infinite;
+  overflow: auto;
+  padding: 20px;
+}
+
+@keyframes gradientBG { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+
+#game {
+  width: min(92vw, 720px);
+  max-width: 720px;
+  aspect-ratio: 1/1.1;
+  background: white;
+  border-radius: 32px;
+  box-shadow: 0 30px 80px rgba(0,0,0,0.5);
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+  margin: auto;
+}
+
+@media (max-width: 768px) {
+  #game {
+    width: 95vw;
+    padding: 20px;
+  }
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #f1f5f9;
+  padding: 10px 18px;
+  border-radius: 15px;
+}
+
+.top-stats { display: flex; gap: 15px; font-weight: 700; color: #444; font-size: 0.9rem; }
+.stat-value { color: var(--accent); margin-left: 4px; }
+.best-value { color: #3b82f6; margin-left: 4px; }
+
+.audio-btn {
+  background: #e2e8f0; border: none; font-size: 1.2rem; cursor: pointer;
+  width: 38px; height: 38px; border-radius: 50%; transition: transform 0.2s;
+}
+
+/* Leaderboard Styles */
+.leaderboard {
+  background: linear-gradient(135deg, #f8fafc, #f1f5f9);
+  border-radius: 16px;
+  padding: 16px;
+  margin-top: 12px;
+  border: 2px solid #e2e8f0;
+}
+
+.leaderboard-title {
+  font-weight: 800;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: #64748b;
+  text-align: center;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.leaderboard-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.leaderboard-entry {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  background: white;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  transition: transform 0.2s;
+}
+
+.leaderboard-entry:hover {
+  transform: translateX(3px);
+}
+
+.leaderboard-rank {
+  font-weight: 900;
+  color: #94a3b8;
+  min-width: 25px;
+}
+
+.leaderboard-entry:nth-child(1) .leaderboard-rank { color: #fbbf24; font-size: 1rem; }
+.leaderboard-entry:nth-child(2) .leaderboard-rank { color: #94a3b8; }
+.leaderboard-entry:nth-child(3) .leaderboard-rank { color: #cd7f32; }
+
+.leaderboard-name {
+  flex: 1;
+  font-weight: 600;
+  color: #1e293b;
+  margin-left: 8px;
+}
+
+.leaderboard-score {
+  font-weight: 700;
+  color: var(--accent);
+  font-family: "JetBrains Mono", monospace;
+}
+
+.leaderboard-entry.empty {
+  opacity: 0.4;
+}
+
+.leaderboard-entry.empty .leaderboard-name,
+.leaderboard-entry.empty .leaderboard-score {
+  color: #94a3b8;
+}
+
+.timer-bar { height: 10px; width: 100%; background: #e2e8f0; border-radius: 10px; overflow: hidden; margin-top: 12px; }
+.timer-fill { height: 100%; width: 100%; background: var(--success); transition: width linear, background-color 0.3s; }
+
+.email-card {
+  width: 100%; background: white; border-radius: 20px; border: 2px solid #e2e8f0;
+  padding: 22px; display: flex; flex-direction: column; gap: 12px; position: relative;
+}
+
+.email-header-group { display: flex; align-items: center; gap: 12px; }
+.avatar { width: 40px; height: 40px; background: #f1f5f9; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; color: #64748b; }
+.email-header { font-weight: 700; font-size: 1.1rem; color: #1e293b; }
+.email-meta { font-size: 0.8rem; color: #64748b; margin-top: -4px; }
+.email-body { font-size: 0.9rem; line-height: 1.5; color: #334155; background: #f8fafc; padding: 12px; border-radius: 10px; border-left: 4px solid #cbd5e1; }
+.email-link { padding: 10px; background: var(--soft-red); border-radius: 8px; font-weight: 600; color: var(--accent); font-family: "JetBrains Mono", monospace; font-size: 0.8rem; border: 1px dashed rgba(214,40,40,0.3); }
+
+.buttons { display: flex; justify-content: center; gap: 15px; margin-top: 10px; }
+button.choice-btn { padding: 14px 35px; border: none; border-radius: 50px; font-weight: 800; cursor: pointer; transition: all 0.2s; color: white; text-transform: uppercase; letter-spacing: 1px; }
+.real { background: linear-gradient(135deg, var(--success), var(--success-dark)); }
+.scam { background: linear-gradient(135deg, var(--accent), var(--accent-dark)); }
+.primary { background: #3b82f6; color: white; padding: 15px 40px; border-radius: 50px; font-weight: 800; cursor: pointer; border: none; }
+
+.post-mortem-box {
+  background: #f1f5f9; border-radius: 16px; padding: 20px; margin: 15px 0; text-align: left;
+  border-left: 6px solid var(--accent); width: 100%;
+}
+.post-mortem-box.real-miss { border-left-color: var(--success); }
+.pm-title { font-weight: 800; margin-bottom: 5px; text-transform: uppercase; font-size: 0.8rem; letter-spacing: 1px; color: #64748b; }
+.pm-domain { font-family: "JetBrains Mono", monospace; background: #fff; padding: 2px 6px; border-radius: 4px; color: var(--accent); }
+
+/* Username Prompt Modal */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.7);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+}
+
+.modal-content {
+  background: white;
+  padding: 30px;
+  border-radius: 20px;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+  max-width: 400px;
+  width: 90%;
+  text-align: center;
+}
+
+.modal-title {
+  font-size: 1.8rem;
+  font-weight: 900;
+  margin-bottom: 10px;
+  background: linear-gradient(to right, #3b82f6, #d62828);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.modal-subtitle {
+  color: #64748b;
+  margin-bottom: 20px;
+  font-size: 0.9rem;
+}
+
+.modal-input {
+  width: 100%;
+  padding: 15px;
+  border: 2px solid #e2e8f0;
+  border-radius: 12px;
+  font-size: 1rem;
+  font-family: "Poppins", sans-serif;
+  margin-bottom: 15px;
+  transition: border-color 0.2s;
+}
+
+.modal-input:focus {
+  outline: none;
+  border-color: #3b82f6;
+}
+
+.modal-buttons {
+  display: flex;
+  gap: 10px;
+}
+
+.modal-btn {
+  flex: 1;
+  padding: 12px;
+  border: none;
+  border-radius: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  font-size: 0.9rem;
+  transition: transform 0.2s;
+}
+
+.modal-btn:hover {
+  transform: translateY(-2px);
+}
+
+.modal-btn.submit {
+  background: linear-gradient(135deg, #3b82f6, #2563eb);
+  color: white;
+}
+
+.modal-btn.skip {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.hidden { display: none !important; }
+.center { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; text-align: center; }
+h1 { font-size: 3.5rem; font-weight: 900; background: linear-gradient(to right, #3b82f6, #d62828); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+
+@keyframes slideIn { 0% { transform: translateY(30px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
+.slide-in { animation: slideIn 0.3s ease-out forwards; }
+@keyframes shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-10px); } 40%, 80% { transform: translateX(10px); } }
+.shake { animation: shake 0.4s ease-in-out; }
+@keyframes pop { 50% { transform: scale(1.2); } }
+.pop { animation: pop 0.2s ease-out; }
+</style>
+</head>
+<body>
+
+<div id="game">
+  <div id="hud" class="hidden">
+    <div class="topbar">
+      <div class="top-stats">
+        <div>STREAK <span class="stat-value" id="score">0</span></div>
+        <div>BEST <span class="best-value" id="highScore">0</span></div>
+      </div>
+      <button id="audioToggle" class="audio-btn" onclick="toggleMute()">🔊</button>
+    </div>
+
+    <!-- Global Leaderboard -->
+    <div class="leaderboard">
+      <div class="leaderboard-title">
+        🏆 GLOBAL LEADERBOARD
+      </div>
+      <div class="leaderboard-list" id="leaderboardList">
+        <!-- Will be populated dynamically -->
+      </div>
+    </div>
+
+    <div class="timer-bar"><div class="timer-fill" id="timerFill"></div></div>
+  </div>
+
+  <div id="startScreen" class="center">
+    <h1>SpotFake</h1>
+    <p>Made by Arham Hashmi for Digital Technology. A game to practise your spotting fake things skills.</p><br>
+    <button class="primary" onclick="startGame()">▶ INITIALIZE</button>
+  </div>
+
+  <div id="gameScreen" class="hidden">
+    <div id="emailCard" class="email-card"></div>
+    <div class="buttons">
+      <button class="choice-btn real" onclick="choose('real')">✓ Legit</button>
+      <button class="choice-btn scam" onclick="choose('scam')">✗ Scam</button>
+    </div>
+  </div>
+
+  <div id="endScreen" class="center hidden">
+    <h2 id="endTitle" style="font-size: 2rem; font-weight: 900;">GAME OVER</h2>
+    <div id="postMortem" class="post-mortem-box"></div>
+    <button class="primary" onclick="startGame()">↻ RETRY</button>
+  </div>
+</div>
+
+<!-- Username Prompt Modal -->
+<div id="usernameModal" class="modal-overlay hidden">
+  <div class="modal-content">
+    <div class="modal-title">🎉 TOP 5!</div>
+    <div class="modal-subtitle">You made it to the global leaderboard!</div>
+    <input 
+      type="text" 
+      id="usernameInput" 
+      class="modal-input" 
+      placeholder="Enter your username (e.g., Cool Gamer)" 
+      maxlength="20"
+    />
+    <div class="modal-buttons">
+      <button class="modal-btn skip" onclick="skipUsername()">Skip</button>
+      <button class="modal-btn submit" onclick="submitUsername()">Submit</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let score = 0;
+let highScore = localStorage.getItem('spotfake_best') || 0;
+let round = 1;
+let maxTime = 8;
+let timer, timerInterval, currentAnswer, audioCtx, isMuted = false;
+
+// API endpoint - change this when you deploy to production
+const API_URL = 'https://spotfakeleaderboard.onrender.com';
+
+// Tracking for Post-Mortem
+let currentData = {};
+
+function initAudio() { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+
+function toggleMute() {
+  isMuted = !isMuted;
+  document.getElementById('audioToggle').innerText = isMuted ? '🔇' : '🔊';
+  document.getElementById('audioToggle').classList.add('pop');
+  setTimeout(() => document.getElementById('audioToggle').classList.remove('pop'), 200);
+}
+
+function playSound(freq, type='sine', dur=0.1, vol=0.03) {
+  if (!audioCtx || isMuted) return;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type; osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+  gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(); osc.stop(audioCtx.currentTime + dur);
+}
+
+const brands = [
+  {name:"Amazon", real:"amazon.com.au"}, {name:"Netflix", real:"netflix.com"},
+  {name:"PayPal", real:"paypal.com"}, {name:"Apple", real:"apple.com"},
+  {name:"Microsoft", real:"microsoft.com"}
+];
+
+const scenarios = {
+  scam: [
+    {subject: "URGENT: Account Locked", body: "Suspicious login from Russia detected. Verify now or your account will be deleted.", type: "Fear/Urgency"},
+    {subject: "You have (1) Refund Pending", body: "Our billing system overcharged you $142.00. Click to claim your refund immediately.", type: "Financial Trap (Greed)"},
+    {subject: "Package Delivery On Hold", body: "Your parcel is being held at our warehouse. A small $2.00 fee is required to release it.", type: "Delivery Scam"},
+    {subject: "Security Update Required", body: "Due to new regulations, you must re-verify your identity to keep using our services.", type: "Data Harvesting"}
+  ],
+  real: [
+    {subject: "Your Monthly Statement", body: "Your statement for the current period is now available. Log in to your dashboard to view it.", type: "Routine Update"},
+    {subject: "Order Confirmation", body: "Thank you for your purchase! We've received your order and are preparing it for shipment.", type: "Transaction Receipt"},
+    {subject: "New Sign-in to your account", body: "We noticed a new sign-in to your account. If this was you, you can safely ignore this.", type: "Security Alert"},
+    {subject: "Privacy Policy Update", body: "We're updating our terms to better protect your data. No action is required from your end.", type: "Standard Notice"}
+  ]
+};
+
+// Leaderboard Functions
+async function loadLeaderboard() {
+  try {
+    const response = await fetch(`${API_URL}/leaderboard`);
+    const data = await response.json();
+    displayLeaderboard(data.leaderboard);
+  } catch (error) {
+    console.error('Error loading leaderboard:', error);
+    displayLeaderboard([]);
+  }
+}
+
+function displayLeaderboard(leaderboard) {
+  const list = document.getElementById('leaderboardList');
+  list.innerHTML = '';
+  
+  // Fill up to 5 entries
+  for (let i = 0; i < 5; i++) {
+    const entry = leaderboard[i];
+    const div = document.createElement('div');
+    div.className = entry ? 'leaderboard-entry' : 'leaderboard-entry empty';
+    
+    const rank = document.createElement('div');
+    rank.className = 'leaderboard-rank';
+    rank.textContent = `${i + 1}.`;
+    
+    const name = document.createElement('div');
+    name.className = 'leaderboard-name';
+    name.textContent = entry ? entry.username : 'N/A';
+    
+    const score = document.createElement('div');
+    score.className = 'leaderboard-score';
+    score.textContent = entry ? `${entry.score} pts` : 'N/A';
+    
+    div.appendChild(rank);
+    div.appendChild(name);
+    div.appendChild(score);
+    list.appendChild(div);
+  }
+}
+
+async function checkLeaderboardEligibility(playerScore) {
+  try {
+    const response = await fetch(`${API_URL}/leaderboard`);
+    const data = await response.json();
+    const leaderboard = data.leaderboard;
+    
+    // Always eligible if less than 5 entries OR score is greater than 0
+    if (leaderboard.length < 5) {
+      return true;
+    }
+    
+    // Check if score beats the 5th place score
+    const lowestScore = leaderboard[4].score;
+    return playerScore > lowestScore;
+  } catch (error) {
+    console.error('Error checking leaderboard:', error);
+    // If there's an error, assume eligible so player can still submit
+    return true;
+  }
+}
+
+async function submitScore(username, playerScore) {
+  try {
+    const response = await fetch(`${API_URL}/submit-score`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ username, score: playerScore })
+    });
+    
+    const data = await response.json();
+    if (data.success) {
+      await loadLeaderboard();
+      confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+      return { success: true };
+    } else {
+      return { success: false, error: data.error };
+    }
+  } catch (error) {
+    console.error('Error submitting score:', error);
+    return { success: false, error: 'Network error. Please try again.' };
+  }
+}
+
+function showUsernamePrompt(playerScore) {
+  // Store the score in a data attribute so submitUsername can access it
+  document.getElementById('usernameModal').setAttribute('data-score', playerScore);
+  document.getElementById('usernameModal').classList.remove('hidden');
+  document.getElementById('usernameInput').value = '';
+  document.getElementById('usernameInput').focus();
+  
+  // Reset button state in case it was stuck from previous submission
+  const submitBtn = document.querySelector('.modal-btn.submit');
+  submitBtn.textContent = 'Submit';
+  submitBtn.disabled = false;
+}
+
+function hideUsernamePrompt() {
+  document.getElementById('usernameModal').classList.add('hidden');
+}
+
+async function submitUsername() {
+  const username = document.getElementById('usernameInput').value.trim();
+  if (!username) {
+    showUsernameError('Please enter a username');
+    return;
+  }
+  
+  // Check if username has at least 2 words
+  const words = username.split(/\s+/).filter(word => word.length > 0);
+  if (words.length < 2) {
+    showUsernameError('Username must be at least 2 words (e.g., "Cool Gamer")');
+    return;
+  }
+  
+  // Get the stored score from the modal
+  const modal = document.getElementById('usernameModal');
+  const playerScore = parseInt(modal.getAttribute('data-score'));
+  
+  // Show loading state
+  const submitBtn = document.querySelector('.modal-btn.submit');
+  const originalText = submitBtn.textContent;
+  submitBtn.textContent = 'Submitting...';
+  submitBtn.disabled = true;
+  
+  const result = await submitScore(username, playerScore);
+  
+  if (result.success) {
+    // Reset button state before hiding modal
+    submitBtn.textContent = originalText;
+    submitBtn.disabled = false;
+    hideUsernamePrompt();
+  } else {
+    // Show error message
+    showUsernameError(result.error || 'Failed to submit score');
+    submitBtn.textContent = originalText;
+    submitBtn.disabled = false;
+  }
+}
+
+function showUsernameError(message) {
+  // Remove any existing error
+  const existingError = document.querySelector('.modal-error');
+  if (existingError) existingError.remove();
+  
+  // Create error message
+  const errorDiv = document.createElement('div');
+  errorDiv.className = 'modal-error';
+  errorDiv.textContent = message;
+  errorDiv.style.cssText = 'color: #d62828; font-size: 0.85rem; margin-top: -10px; margin-bottom: 10px; font-weight: 600;';
+  
+  // Insert before buttons
+  const buttonsDiv = document.querySelector('.modal-buttons');
+  buttonsDiv.parentNode.insertBefore(errorDiv, buttonsDiv);
+  
+  // Clear input and refocus
+  document.getElementById('usernameInput').focus();
+}
+
+function skipUsername() {
+  hideUsernamePrompt();
+}
+
+// Allow Enter key to submit username
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('usernameInput').addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') {
+      submitUsername();
+    }
+  });
+  loadLeaderboard();
+});
+
+function generateEmail() {
+  let isReal = Math.random() < 0.5;
+  let brand = brands[Math.floor(Math.random() * brands.length)];
+  let pool = isReal ? scenarios.real : scenarios.scam;
+  let scenario = pool[Math.floor(Math.random() * pool.length)];
+  
+  let fakeDomain = brand.name.toLowerCase() + "-secure-portal.net";
+  currentAnswer = isReal ? "real" : "scam";
+  
+  currentData = {
+    isReal, 
+    brand: brand.name, 
+    domain: isReal ? brand.real : fakeDomain,
+    realDomain: brand.real,
+    type: scenario.type,
+    subject: scenario.subject
+  };
+
+  return `
+    <div class="email-header-group">
+      <div class="avatar">${brand.name[0]}</div>
+      <div>
+        <div class="email-header">${scenario.subject}</div>
+        <div class="email-meta">From: ${brand.name} <${isReal?'no-reply':'security'}@${isReal?brand.real:fakeDomain}></div>
+      </div>
+    </div>
+    <div class="email-body">${scenario.body}</div>
+    <div class="email-link">https://www.${isReal?brand.real:fakeDomain}/auth/login</div>
+  `;
+}
+
+function startGame() {
+  initAudio();
+  score = 0; round = 1; maxTime = 8;
+  document.getElementById("highScore").innerText = highScore;
+  document.getElementById("startScreen").classList.add("hidden");
+  document.getElementById("endScreen").classList.add("hidden");
+  document.getElementById("gameScreen").classList.remove("hidden");
+  document.getElementById("hud").classList.remove("hidden");
+  document.getElementById("game").classList.remove("shake");
+  loadLeaderboard(); // Refresh leaderboard on game start
+  nextRound();
+}
+
+function nextRound() {
+  const card = document.getElementById("emailCard");
+  card.innerHTML = generateEmail();
+  card.classList.remove("slide-in"); void card.offsetWidth; card.classList.add("slide-in");
+  startTimer();
+}
+
+function choose(choice) {
+  if(choice === currentAnswer) {
+    playSound(800, 'sine', 0.1);
+    score++; maxTime = Math.max(2.5, maxTime - 0.2);
+    document.getElementById("score").innerText = score;
+    if(score > highScore) { 
+        highScore = score; 
+        localStorage.setItem('spotfake_best', highScore);
+        document.getElementById("highScore").innerText = highScore;
+    }
+    confetti({ particleCount: 30, spread: 60, origin: { y: 0.8 } });
+    nextRound();
+  } else {
+    endGame("fail");
+  }
+}
+
+function startTimer() {
+  clearTimeout(timer); clearInterval(timerInterval);
+  let fill = document.getElementById("timerFill");
+  fill.style.transition = "none"; fill.style.width = "100%"; fill.style.backgroundColor = "var(--success)";
+  void fill.offsetWidth;
+  fill.style.transition = `width ${maxTime}s linear, background-color ${maxTime}s linear`;
+  fill.style.width = "0%";
+  
+  let start = Date.now();
+  timerInterval = setInterval(() => {
+    let p = 1 - ((Date.now() - start) / (maxTime * 1000));
+    if (p < 0.3) fill.style.backgroundColor = "var(--accent)";
+    else if (p < 0.6) fill.style.backgroundColor = "var(--warning)";
+  }, 100);
+  timer = setTimeout(() => endGame("timeout"), maxTime * 1000);
+}
+
+async function endGame(reason) {
+  clearTimeout(timer); clearInterval(timerInterval);
+  playSound(150, 'sawtooth', 0.5, 0.1);
+  document.getElementById("game").classList.add("shake");
+  
+  const pm = document.getElementById("postMortem");
+  pm.className = currentData.isReal ? "post-mortem-box real-miss" : "post-mortem-box";
+  
+  let analysis = "";
+  if (reason === "timeout") {
+    analysis = "<strong>You hesitated too long!</strong> Phishers use urgency to force quick, bad decisions.";
+  } else if (currentData.isReal) {
+    analysis = `<strong>False Positive!</strong> This was a <span class="pm-domain">${currentData.type}</span>. Notice the sender domain <strong>${currentData.domain}</strong> matches the official company record.`;
+  } else {
+    analysis = `<strong>Security Breach!</strong> You fell for a <span class="pm-domain">${currentData.type}</span>. The sender used <strong>${currentData.domain}</strong> instead of the official <strong>${currentData.realDomain}</strong>.`;
+  }
+
+  pm.innerHTML = `<div class="pm-title">Security Briefing</div>${analysis}`;
+  
+  // Store the final score before any async operations
+  const finalScore = score;
+  
+  // Check if player qualifies for leaderboard
+  const isEligible = await checkLeaderboardEligibility(finalScore);
+  
+  setTimeout(() => {
+    document.getElementById("gameScreen").classList.add("hidden");
+    document.getElementById("hud").classList.add("hidden");
+    document.getElementById("endScreen").classList.remove("hidden");
+    
+    // Show username prompt if eligible for top 5
+    if (isEligible && finalScore > 0) {
+      setTimeout(() => showUsernamePrompt(finalScore), 800);
+    }
+  }, 600);
+}
+</script>
+</body>
+</html>
